@@ -114,13 +114,38 @@ footer a{font-weight:500}
   .me{position:sticky;top:0;min-height:100vh;display:flex;flex-direction:column}
   .links{margin-top:auto}
 }
+
+/* Cookie question, shown only to visitors in Europe */
+[hidden]{display:none!important}
+.consent{position:fixed;z-index:1;right:1rem;bottom:1rem;left:1rem;max-width:24rem;margin-left:auto;padding:1rem 1.125rem;border:1px solid var(--soft);border-radius:.75rem;background:var(--bg);color:var(--ink);font:400 1rem/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+.consent p{text-wrap:balance}
+.consent div{display:flex;gap:.625rem;margin-top:.75rem}
+.consent button,.cookies{font:inherit;color:inherit;background:none;cursor:pointer}
+.consent button{flex:1;min-height:2.75rem;border:1px solid var(--soft);border-radius:.5rem;font-weight:500}
+.consent button:hover{border-color:var(--ink);text-decoration:underline}
+.cookies{margin-top:.5rem;padding:.5rem 0;border:0;color:var(--soft);font-size:.9375rem;text-decoration:underline;text-underline-offset:.22em}
 </style>
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-LSWXGR7GLC"></script>
 <script>
+/* Google Analytics. Visitors in Europe (by time zone) are asked first: nothing loads until they say yes. */
+var GA = 'G-LSWXGR7GLC';
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', 'G-LSWXGR7GLC', {allow_google_signals: false, allow_ad_personalization_signals: false});
+function loadGA(){
+  window['ga-disable-' + GA] = false;
+  if (window.gaLoaded) return;
+  window.gaLoaded = true;
+  gtag('js', new Date());
+  gtag('config', GA, {allow_google_signals: false, allow_ad_personalization_signals: false});
+  var s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA;
+  document.head.appendChild(s);
+}
+var askFirst = /^(Europe\/|Atlantic\/(Azores|Canary|Faroe|Madeira|Reykjavik)|Asia\/(Nicosia|Famagusta)|Arctic\/)/
+  .test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+var consent = null;
+try { consent = localStorage.getItem('analytics'); } catch (e) {}
+if (!askFirst || consent === 'yes') loadGA();
 </script>
 </head>
 <body>
@@ -189,8 +214,37 @@ gtag('config', 'G-LSWXGR7GLC', {allow_google_signals: false, allow_ad_personaliz
 
   <footer>
     <p>Want to talk? Write to <a href="mailto:erick.bogarin@gmail.com">erick.bogarin@gmail.com</a>.</p>
+    <button class="cookies" type="button" hidden>Cookie choice</button>
   </footer>
 </main>
 </div>
+
+<aside class="consent" aria-label="Cookies" hidden>
+  <p>Can I count your visit with Google Analytics? It uses cookies.</p>
+  <div>
+    <button type="button" value="yes">Yes</button>
+    <button type="button" value="no">No</button>
+  </div>
+</aside>
+<script>
+if (askFirst) {
+  var box = document.querySelector('.consent'), again = document.querySelector('.cookies');
+  box.hidden = consent !== null;
+  again.hidden = false;
+  again.onclick = function(){ box.hidden = false; box.querySelector('button').focus(); };
+  box.onclick = function(e){
+    var v = e.target.value;
+    if (!v) return;
+    try { localStorage.setItem('analytics', v); } catch (err) {}
+    box.hidden = true;
+    if (v === 'yes') return loadGA();
+    window['ga-disable-' + GA] = true;
+    document.cookie.split('; ').forEach(function(c){
+      var n = c.split('=')[0];
+      if (n.indexOf('_ga') === 0) document.cookie = n + '=; Max-Age=0; path=/; domain=' + location.hostname;
+    });
+  };
+}
+</script>
 </body>
 </html>
